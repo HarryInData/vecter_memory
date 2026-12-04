@@ -63,7 +63,10 @@ def chunk_text(text,size=CHUNK_SIZE,overlap=CHUNK_OVERLAP):
 def embed_texts(client,texts):
     if not texts:return []
     result=client.embeddings.create(model=EMBED_MODEL,input=texts)
-    return [row.embedding for row in sorted(result.data,key=lambda x:x.index)]
+    rows=sorted(result.data,key=lambda x:x.index)
+    if [row.index for row in rows] != list(range(len(texts))):
+        raise RuntimeError('Embedding provider returned missing or duplicate indices.')
+    return [row.embedding for row in rows]
 
 def sha256(path):return hashlib.sha256(path.read_bytes()).hexdigest()
 
