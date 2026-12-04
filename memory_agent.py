@@ -97,6 +97,9 @@ def cosine_similarity(a,b):
 
 def retrieve(client,memory,query,k=TOP_K):
     """Embed query, score every item in the list, sort by cosine similarity, return top-k."""
+    if type(k) is not int or k < 1: raise ValueError('top-k must be a positive integer')
+    if not query.strip(): raise ValueError('Query cannot be empty')
+    if not memory: return []
     qvec=embed_texts(client,[query])[0]
     ranked=[{**item,'score':cosine_similarity(qvec,item['embedding'])} for item in memory]
     return sorted(ranked,key=lambda item:item['score'],reverse=True)[:k]
