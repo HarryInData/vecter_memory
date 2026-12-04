@@ -105,6 +105,8 @@ def retrieve(client,memory,query,k=TOP_K):
     return sorted(ranked,key=lambda item:item['score'],reverse=True)[:k]
 
 def answer_from_context(client,query,hits):
+    if not hits:
+        return "I couldn't find that in the store knowledge base."
     context='\n\n'.join(f"[{h['id']} | {h['source']} | similarity {h['score']:.3f}]\n{h['text']}" for h in hits)
     system=('You are the ShopSmart store assistant. Use ONLY the supplied CONTEXT. Do not invent product, policy, price, stock, or order facts. '
             "If unsupported, reply exactly in substance: I couldn't find that in the store knowledge base. Cite each factual claim with its chunk ID, e.g. [chunk-001]. Be concise.")
