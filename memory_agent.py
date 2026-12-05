@@ -60,13 +60,30 @@ def chunk_text(text,size=CHUNK_SIZE,overlap=CHUNK_OVERLAP):
         start=end-overlap
     return chunks
 
+def valid_vectors(vectors):
+    """Require nonempty, finite numeric vectors with consistent dimensions."""
+    if not vectors:
+        return True
+    if not isinstance(vectors[0],list) or not vectors[0]:
+        return False
+    dimension=len(vectors[0])
+    try:
+        return all(isinstance(vec,list) and len(vec)==dimension and
+                   all(type(value) in (int,float) and math.isfinite(value) for value in vec)
+                   for vec in vectors)
+    except OverflowError:
+        return False
+
 def embed_texts(client,texts):
     if not texts:return []
     result=client.embeddings.create(model=EMBED_MODEL,input=texts)
     rows=sorted(result.data,key=lambda x:x.index)
     if [row.index for row in rows] != list(range(len(texts))):
         raise RuntimeError('Embedding provider returned missing or duplicate indices.')
-    return [row.embedding for row in rows]
+    vectors=[row.embedding for row in rows]
+    if not valid_vectors(vectors):
+        raise RuntimeError('Embedding provider returned invalid vectors.')
+    return vectors
 
 def sha256(path):return hashlib.sha256(path.read_bytes()).hexdigest()
 
@@ -77,7 +94,7 @@ def load_or_build_memory(client,force=False):
     if MEMORY_PATH.exists() and not force:
         try:
             saved=json.loads(MEMORY_PATH.read_text(encoding='utf-8'))
-            if isinstance(saved,dict) and saved.get('kb_sha256')==digest and saved.get('embedding_model')==EMBED_MODEL and isinstance(saved.get('memory'),list) and all(isinstance(item,dict) and {'id','text','source','embedding'} <= item.keys() and isinstance(item['embedding'],list) for item in saved['memory']):
+            if isinstance(saved,dict) and saved.get('kb_sha256')==digest and saved.get('embedding_model')==EMBED_MODEL and isinstance(saved.get('memory'),list) and all(isinstance(item,dict) and {'id','text','source','embedding'} <= item.keys() and isinstance(item['embedding'],list) for item in saved['memory']) and valid_vectors([item['embedding'] for item in saved['memory']]):
                 print(f"Loaded {len(saved['memory'])} chunks from memory.json (index current).")
                 return saved['memory']
         except (OSError,json.JSONDecodeError):print('Could not read cached index; rebuilding.')
