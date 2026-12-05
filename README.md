@@ -39,6 +39,12 @@ You: What is the return window for unused items?
 
 Type `exit` to quit.
 
+Run the offline cache tests without an API key:
+
+```bash
+python -m unittest discover -s tests
+```
+
 | Flag | Effect |
 | --- | --- |
 | `--reindex` | Rebuild `memory.json` from `kb.txt` |

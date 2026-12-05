@@ -74,7 +74,14 @@ def load_or_build_memory(client,force=False):
     if MEMORY_PATH.exists() and not force:
         try:
             saved=json.loads(MEMORY_PATH.read_text(encoding='utf-8'))
-            if saved.get('kb_sha256')==digest and saved.get('embedding_model')==EMBED_MODEL and saved.get('memory'):
+            if (isinstance(saved,dict) and saved.get('kb_sha256')==digest
+                and saved.get('embedding_model')==EMBED_MODEL
+                and isinstance(saved.get('memory'),list) and saved['memory']
+                and all(isinstance(item,dict)
+                        and all(isinstance(item.get(key),str) for key in ('id','text','source'))
+                        and isinstance(item.get('embedding'),list) and item['embedding']
+                        and all(isinstance(value,(int,float)) for value in item['embedding'])
+                        for item in saved['memory'])):
                 print(f"Loaded {len(saved['memory'])} chunks from memory.json (index current).")
                 return saved['memory']
         except (OSError,json.JSONDecodeError):print('Could not read cached index; rebuilding.')
