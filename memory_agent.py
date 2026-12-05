@@ -109,8 +109,13 @@ def load_or_build_memory(client,force=False):
 
 def cosine_similarity(a,b):
     if len(a)!=len(b):raise ValueError('Embedding dimensions do not match.')
-    dot=sum(x*y for x,y in zip(a,b)); na=math.sqrt(sum(x*x for x in a)); nb=math.sqrt(sum(y*y for y in b))
-    return dot/(na*nb) if na and nb else 0.0
+    # Scale before squaring to avoid overflow and underflow for finite embeddings.
+    sa=max(map(abs,a),default=0); sb=max(map(abs,b),default=0)
+    if not sa or not sb:return 0.0
+    a=[x/sa for x in a]; b=[y/sb for y in b]
+    na=math.sqrt(math.fsum(x*x for x in a)); nb=math.sqrt(math.fsum(y*y for y in b))
+    score=math.fsum((x/na)*(y/nb) for x,y in zip(a,b))
+    return max(-1.0,min(1.0,score))
 
 def retrieve(client,memory,query,k=TOP_K):
     """Embed query, score every item in the list, sort by cosine similarity, return top-k."""
