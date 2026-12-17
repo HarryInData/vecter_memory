@@ -84,7 +84,7 @@ def load_or_build_memory(client,force=False):
                         for item in saved['memory'])):
                 print(f"Loaded {len(saved['memory'])} chunks from memory.json (index current).")
                 return saved['memory']
-        except (OSError,json.JSONDecodeError):print('Could not read cached index; rebuilding.')
+        except (OSError,UnicodeError,json.JSONDecodeError):print('Could not read cached index; rebuilding.')
     chunks=chunk_text(KB_PATH.read_text(encoding='utf-8'))
     print(f'Chunked kb.txt into {len(chunks)} chunks ({CHUNK_SIZE} chars, {CHUNK_OVERLAP} overlap).')
     print(f'Embedding chunks with {EMBED_MODEL} ...')
