@@ -3,7 +3,7 @@
 Setup: pip install openai; set OPENROUTER_API_KEY; run python memory_agent.py
 First run indexes kb.txt into memory.json. Use --reindex to rebuild. Never put API keys in code.
 """
-import argparse, hashlib, json, math, os, sys, time
+import argparse, hashlib, json, math, os, sys, time, tempfile
 from pathlib import Path
 HERE=Path(__file__).resolve().parent
 KB_PATH=HERE/'kb.txt'; MEMORY_PATH=HERE/'memory.json'
@@ -103,7 +103,16 @@ def load_or_build_memory(client,force=False):
     print(f'Embedding chunks with {EMBED_MODEL} ...')
     t=time.perf_counter(); vectors=embed_texts(client,chunks)
     memory=[{'id':f'chunk-{i+1:03d}','text':text,'source':KB_PATH.name,'embedding':vec} for i,(text,vec) in enumerate(zip(chunks,vectors))]
-    MEMORY_PATH.write_text(json.dumps({'kb_sha256':digest,'embedding_model':EMBED_MODEL,'memory':memory},ensure_ascii=False,indent=2),encoding='utf-8')
+    # Write beside the destination so replacement is atomic on the same filesystem.
+    temporary_path=None
+    try:
+        with tempfile.NamedTemporaryFile(mode='w',encoding='utf-8',dir=MEMORY_PATH.parent,delete=False) as handle:
+            temporary_path=Path(handle.name)
+            json.dump({'kb_sha256':digest,'embedding_model':EMBED_MODEL,'memory':memory},handle,ensure_ascii=False,indent=2)
+        os.replace(temporary_path,MEMORY_PATH)
+    finally:
+        if temporary_path is not None:
+            temporary_path.unlink(missing_ok=True)
     print(f'Indexed {len(memory)} chunks in {time.perf_counter()-t:.1f}s; saved memory.json.')
     return memory
 
