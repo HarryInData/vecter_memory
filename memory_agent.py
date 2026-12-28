@@ -74,6 +74,18 @@ def valid_vectors(vectors):
     except OverflowError:
         return False
 
+def valid_memory(memory):
+    """Validate cached records before retrieval uses their metadata and vectors."""
+    if not isinstance(memory,list) or not memory:
+        return False
+    if not all(isinstance(item,dict) for item in memory):
+        return False
+    for item in memory:
+        if not all(isinstance(item.get(key),str) and item[key].strip()
+                   for key in ('id','text','source')):
+            return False
+    return valid_vectors([item.get('embedding') for item in memory])
+
 def embed_texts(client,texts):
     if not texts:return []
     result=client.embeddings.create(model=EMBED_MODEL,input=texts)
@@ -94,7 +106,7 @@ def load_or_build_memory(client,force=False):
     if MEMORY_PATH.exists() and not force:
         try:
             saved=json.loads(MEMORY_PATH.read_text(encoding='utf-8'))
-            if isinstance(saved,dict) and saved.get('kb_sha256')==digest and saved.get('embedding_model')==EMBED_MODEL and isinstance(saved.get('memory'),list) and all(isinstance(item,dict) and {'id','text','source','embedding'} <= item.keys() and isinstance(item['embedding'],list) for item in saved['memory']) and valid_vectors([item['embedding'] for item in saved['memory']]):
+            if isinstance(saved,dict) and saved.get('kb_sha256')==digest and saved.get('embedding_model')==EMBED_MODEL and valid_memory(saved.get('memory')):
                 print(f"Loaded {len(saved['memory'])} chunks from memory.json (index current).")
                 return saved['memory']
         except (OSError,json.JSONDecodeError):print('Could not read cached index; rebuilding.')
