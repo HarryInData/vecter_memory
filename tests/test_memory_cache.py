@@ -23,6 +23,16 @@ class MemoryCacheTests(unittest.TestCase):
             for saved in ([], {"memory": "bad", "kb_sha256": memory_agent.sha256(kb),
                                "embedding_model": memory_agent.EMBED_MODEL},
                           {"memory": [{"text": "incomplete"}], "kb_sha256": memory_agent.sha256(kb),
+                           "embedding_model": memory_agent.EMBED_MODEL},
+                          {"memory": [{"id": "a", "text": "x", "source": "kb.txt",
+                                       "embedding": [1.0, float("nan")]}],
+                           "kb_sha256": memory_agent.sha256(kb),
+                           "embedding_model": memory_agent.EMBED_MODEL},
+                          {"memory": [{"id": "a", "text": "x", "source": "kb.txt",
+                                       "embedding": [1.0, 0.0]},
+                                      {"id": "b", "text": "y", "source": "kb.txt",
+                                       "embedding": [1.0]}],
+                           "kb_sha256": memory_agent.sha256(kb),
                            "embedding_model": memory_agent.EMBED_MODEL}):
                 with self.subTest(saved=saved):
                     cache.write_text(json.dumps(saved), encoding="utf-8")
