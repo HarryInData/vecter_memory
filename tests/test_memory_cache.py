@@ -49,5 +49,21 @@ class MemoryCacheTests(unittest.TestCase):
                 self.assertEqual(memory_agent.load_or_build_memory(None), chunks)
 
 
+    def test_cosine_similarity_returns_expected_score(self):
+        self.assertAlmostEqual(memory_agent.cosine_similarity([1, 0], [1, 0]), 1.0)
+        self.assertAlmostEqual(memory_agent.cosine_similarity([1, 0], [0, 1]), 0.0)
+
+    def test_cosine_similarity_rejects_invalid_vectors(self):
+        invalid_vectors = ([], [True, 0], [1, float("nan")], [1, float("inf")], ["1", 0])
+        for vector in invalid_vectors:
+            with self.subTest(vector=vector):
+                with self.assertRaises(ValueError):
+                    memory_agent.cosine_similarity(vector, [1, 0])
+
+    def test_cosine_similarity_rejects_dimension_mismatch(self):
+        with self.assertRaisesRegex(ValueError, "dimensions do not match"):
+            memory_agent.cosine_similarity([1, 0], [1, 0, 0])
+
+
 if __name__ == "__main__":
     unittest.main()
