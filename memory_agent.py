@@ -67,6 +67,30 @@ def embed_texts(client,texts):
 
 def sha256(path):return hashlib.sha256(path.read_bytes()).hexdigest()
 
+def _is_valid_memory(memory):
+    """Return whether cached chunks contain finite, consistently sized vectors."""
+    if not isinstance(memory, list) or not memory:
+        return False
+    dimensions = None
+    for item in memory:
+        if not isinstance(item, dict):
+            return False
+        if not all(isinstance(item.get(key), str) and item[key]
+                   for key in ('id', 'text', 'source')):
+            return False
+        vector = item.get('embedding')
+        if not isinstance(vector, list) or not vector:
+            return False
+        if any(isinstance(value, bool) or not isinstance(value, (int, float))
+               or not math.isfinite(value) for value in vector):
+            return False
+        if dimensions is None:
+            dimensions = len(vector)
+        elif len(vector) != dimensions:
+            return False
+    return True
+
+
 def load_or_build_memory(client,force=False):
     """Memory is intentionally a plain Python list, persisted as JSON (no vector DB)."""
     if not KB_PATH.exists():raise FileNotFoundError(f'Missing {KB_PATH}; put kb.txt beside this script.')
@@ -74,14 +98,9 @@ def load_or_build_memory(client,force=False):
     if MEMORY_PATH.exists() and not force:
         try:
             saved=json.loads(MEMORY_PATH.read_text(encoding='utf-8'))
-            if (isinstance(saved,dict) and saved.get('kb_sha256')==digest
-                and saved.get('embedding_model')==EMBED_MODEL
-                and isinstance(saved.get('memory'),list) and saved['memory']
-                and all(isinstance(item,dict)
-                        and all(isinstance(item.get(key),str) for key in ('id','text','source'))
-                        and isinstance(item.get('embedding'),list) and item['embedding']
-                        and all(isinstance(value,(int,float)) for value in item['embedding'])
-                        for item in saved['memory'])):
+            if (isinstance(saved, dict) and saved.get('kb_sha256') == digest
+                and saved.get('embedding_model') == EMBED_MODEL
+                and _is_valid_memory(saved.get('memory'))):
                 print(f"Loaded {len(saved['memory'])} chunks from memory.json (index current).")
                 return saved['memory']
         except (OSError,json.JSONDecodeError):print('Could not read cached index; rebuilding.')
