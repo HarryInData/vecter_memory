@@ -72,12 +72,16 @@ def _is_valid_memory(memory):
     if not isinstance(memory, list) or not memory:
         return False
     dimensions = None
+    seen_ids = set()
     for item in memory:
         if not isinstance(item, dict):
             return False
         if not all(isinstance(item.get(key), str) and item[key]
                    for key in ('id', 'text', 'source')):
             return False
+        if item['id'] in seen_ids:
+            return False
+        seen_ids.add(item['id'])
         vector = item.get('embedding')
         if not isinstance(vector, list) or not vector:
             return False
