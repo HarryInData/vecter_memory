@@ -95,9 +95,19 @@ def load_or_build_memory(client,force=False):
     return memory
 
 def cosine_similarity(a,b):
-    if len(a)!=len(b):raise ValueError('Embedding dimensions do not match.')
-    dot=sum(x*y for x,y in zip(a,b)); na=math.sqrt(sum(x*x for x in a)); nb=math.sqrt(sum(y*y for y in b))
-    return dot/(na*nb) if na and nb else 0.0
+    """Return cosine similarity for two non-empty finite numeric vectors."""
+    for name, vector in (("a", a), ("b", b)):
+        if not isinstance(vector, (list, tuple)) or not vector:
+            raise ValueError(f"Embedding {name} must be a non-empty list or tuple.")
+        if any(isinstance(value, bool) or not isinstance(value, (int, float))
+               or not math.isfinite(value) for value in vector):
+            raise ValueError(f"Embedding {name} must contain only finite numeric values.")
+    if len(a) != len(b):
+        raise ValueError("Embedding dimensions do not match.")
+    dot = sum(x * y for x, y in zip(a, b))
+    na = math.sqrt(sum(x * x for x in a))
+    nb = math.sqrt(sum(y * y for y in b))
+    return dot / (na * nb) if na and nb else 0.0
 
 def retrieve(client,memory,query,k=TOP_K):
     """Embed query, score every item in the list, sort by cosine similarity, return top-k."""
