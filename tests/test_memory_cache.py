@@ -2,6 +2,7 @@
 
 import importlib
 import json
+import math
 import sys
 import tempfile
 import unittest
@@ -57,6 +58,27 @@ class MemoryCacheTests(unittest.TestCase):
                     patch.object(memory_agent, "MEMORY_PATH", cache), \
                     patch.object(memory_agent, "embed_texts", side_effect=AssertionError("unexpected API call")):
                 self.assertEqual(memory_agent.load_or_build_memory(None), chunks)
+
+    def test_vector_validator_rejects_invalid_numeric_values_and_dimensions(self):
+        def chunk(vector, chunk_id="chunk-001"):
+            return {"id": chunk_id, "text": "A valid chunk", "source": "kb.txt",
+                    "embedding": vector}
+
+        valid = [chunk([0.25, 0.75])]
+        self.assertTrue(memory_agent._is_valid_memory(valid))
+
+        invalid_memories = (
+            [chunk([1.0, True])],
+            [chunk([1.0, float("nan")])],
+            [chunk([1.0, float("inf")])],
+            [chunk([1.0, float("-inf")])],
+            [chunk([1.0, 0.0]), chunk([1.0], "chunk-002")],
+            [chunk([1.0, 0.0], "")],
+            [chunk([1.0, 0.0]) , chunk([0.0, 1.0], "chunk-001")],
+        )
+        for memory in invalid_memories:
+            with self.subTest(memory=memory):
+                self.assertFalse(memory_agent._is_valid_memory(memory))
 
 
 if __name__ == "__main__":
