@@ -80,7 +80,8 @@ def load_or_build_memory(client,force=False):
                 and all(isinstance(item,dict)
                         and all(isinstance(item.get(key),str) for key in ('id','text','source'))
                         and isinstance(item.get('embedding'),list) and item['embedding']
-                        and all(isinstance(value,(int,float)) for value in item['embedding'])
+                        and all(type(value) in (int,float) and math.isfinite(value)
+                                for value in item['embedding'])
                         for item in saved['memory'])):
                 print(f"Loaded {len(saved['memory'])} chunks from memory.json (index current).")
                 return saved['memory']
