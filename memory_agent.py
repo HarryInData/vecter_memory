@@ -23,7 +23,7 @@ def _load_env_file(path):
             line = line.strip()
             if not line or line.startswith('#') or '=' not in line: continue
             k, v = line.split('=', 1)
-            k, v = k.strip(), v.strip().strip('\'"')
+            k, v = k.strip(), v.strip().strip('\\'"')
             if k and k not in os.environ:
                 os.environ[k] = v
     except Exception: pass
@@ -89,6 +89,10 @@ def load_or_build_memory(client,force=False):
     print(f'Chunked kb.txt into {len(chunks)} chunks ({CHUNK_SIZE} chars, {CHUNK_OVERLAP} overlap).')
     print(f'Embedding chunks with {EMBED_MODEL} ...')
     t=time.perf_counter(); vectors=embed_texts(client,chunks)
+    if len(vectors) != len(chunks):
+        raise RuntimeError(
+            f'Embedding batch incomplete: expected {len(chunks)} vectors, received {len(vectors)}.'
+        )
     memory=[{'id':f'chunk-{i+1:03d}','text':text,'source':KB_PATH.name,'embedding':vec} for i,(text,vec) in enumerate(zip(chunks,vectors))]
     MEMORY_PATH.write_text(json.dumps({'kb_sha256':digest,'embedding_model':EMBED_MODEL,'memory':memory},ensure_ascii=False,indent=2),encoding='utf-8')
     print(f'Indexed {len(memory)} chunks in {time.perf_counter()-t:.1f}s; saved memory.json.')
@@ -106,23 +110,23 @@ def retrieve(client,memory,query,k=TOP_K):
     return sorted(ranked,key=lambda item:item['score'],reverse=True)[:k]
 
 def answer_from_context(client,query,hits):
-    context='\n\n'.join(f"[{h['id']} | {h['source']} | similarity {h['score']:.3f}]\n{h['text']}" for h in hits)
+    context='\\n\\n'.join(f"[{h['id']} | {h['source']} | similarity {h['score']:.3f}]\\n{h['text']}" for h in hits)
     system=('You are the ShopSmart store assistant. Use ONLY the supplied CONTEXT. Do not invent product, policy, price, stock, or order facts. '
             "If unsupported, reply exactly in substance: I couldn't find that in the store knowledge base. Cite each factual claim with its chunk ID, e.g. [chunk-001]. Be concise.")
     result=client.chat.completions.create(model=CHAT_MODEL,temperature=0.2,messages=[
         {'role':'system','content':system},
-        {'role':'user','content':f'CONTEXT:\n{context}\n\nQUESTION:\n{query}'}])
+        {'role':'user','content':f'CONTEXT:\\n{context}\\n\\nQUESTION:\\n{query}'}])
     return result.choices[0].message.content or '(Empty model response)'
 
 def ask(client,memory,query,k):
     t=time.perf_counter(); hits=retrieve(client,memory,query,k); retrieval_s=time.perf_counter()-t
-    print('\n--- Retrieved context (inspect retrieval before judging answer) ---')
+    print('\\n--- Retrieved context (inspect retrieval before judging answer) ---')
     for h in hits:
         preview=' '.join(h['text'].split())
-        print(f"{h['id']} | cosine={h['score']:.3f} | {h['source']}\n  {preview[:240]}{'...' if len(preview)>240 else ''}")
+        print(f"{h['id']} | cosine={h['score']:.3f} | {h['source']}\\n  {preview[:240]}{'...' if len(preview)>240 else ''}")
     t=time.perf_counter(); response=answer_from_context(client,query,hits); answer_s=time.perf_counter()-t
-    print('\n--- Grounded answer ---\n'+response)
-    print(f'\n[trace] retrieval={retrieval_s:.2f}s | generation={answer_s:.2f}s | top_k={k}')
+    print('\\n--- Grounded answer ---\\n'+response)
+    print(f'\\n[trace] retrieval={retrieval_s:.2f}s | generation={answer_s:.2f}s | top_k={k}')
 
 def main():
     parser=argparse.ArgumentParser(description='ShopSmart workshop vector-memory agent')
@@ -132,13 +136,13 @@ def main():
     if args.top_k<1:parser.error('--top-k must be >= 1')
     try:client=make_client(); memory=load_or_build_memory(client,args.reindex)
     except Exception as exc:raise SystemExit(f'Setup/indexing error: {exc}')
-    print("\nShopSmart Memory Agent. Ask about store policies, products, or support.")
-    print("Try an unsupported question to test grounding. Type 'exit' to quit.\n")
+    print("\\nShopSmart Memory Agent. Ask about store policies, products, or support.")
+    print("Try an unsupported question to test grounding. Type 'exit' to quit.\\n")
     while True:
         try:query=input('You: ').strip()
-        except (EOFError,KeyboardInterrupt):print('\nBye!');break
+        except (EOFError,KeyboardInterrupt):print('\\nBye!');break
         if query.lower() in {'exit','quit','q'}:print('Bye!');break
         if not query:continue
         try:ask(client,memory,query,args.top_k)
-        except Exception as exc:print(f'Request failed: {exc}\nCheck model availability, API key, rate limits, and connection.',file=sys.stderr)
+        except Exception as exc:print(f'Request failed: {exc}\\nCheck model availability, API key, rate limits, and connection.',file=sys.stderr)
 if __name__=='__main__':main()
