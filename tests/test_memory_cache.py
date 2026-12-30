@@ -33,6 +33,18 @@ class MemoryCacheTests(unittest.TestCase):
                     self.assertEqual(result[0]["text"], "Shipping is free.")
                     self.assertIsInstance(json.loads(cache.read_text(encoding="utf-8"))["memory"], list)
 
+    def test_embedding_count_mismatch_does_not_write_partial_cache(self):
+        with tempfile.TemporaryDirectory() as directory:
+            kb = Path(directory) / "kb.txt"
+            cache = Path(directory) / "memory.json"
+            kb.write_text("Shipping is free.", encoding="utf-8")
+            with patch.object(memory_agent, "KB_PATH", kb), \
+                    patch.object(memory_agent, "MEMORY_PATH", cache), \
+                    patch.object(memory_agent, "embed_texts", return_value=[]):
+                with self.assertRaisesRegex(RuntimeError, "0 vectors for 1 chunks"):
+                    memory_agent.load_or_build_memory(None)
+            self.assertFalse(cache.exists())
+
     def test_current_cache_is_reused(self):
         with tempfile.TemporaryDirectory() as directory:
             kb = Path(directory) / "kb.txt"

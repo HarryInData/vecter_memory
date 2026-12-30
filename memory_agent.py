@@ -89,6 +89,11 @@ def load_or_build_memory(client,force=False):
     print(f'Chunked kb.txt into {len(chunks)} chunks ({CHUNK_SIZE} chars, {CHUNK_OVERLAP} overlap).')
     print(f'Embedding chunks with {EMBED_MODEL} ...')
     t=time.perf_counter(); vectors=embed_texts(client,chunks)
+    if len(vectors) != len(chunks):
+        raise RuntimeError(
+            f'Embedding provider returned {len(vectors)} vectors for {len(chunks)} chunks; '
+            'refusing to write an incomplete memory index.'
+        )
     memory=[{'id':f'chunk-{i+1:03d}','text':text,'source':KB_PATH.name,'embedding':vec} for i,(text,vec) in enumerate(zip(chunks,vectors))]
     MEMORY_PATH.write_text(json.dumps({'kb_sha256':digest,'embedding_model':EMBED_MODEL,'memory':memory},ensure_ascii=False,indent=2),encoding='utf-8')
     print(f'Indexed {len(memory)} chunks in {time.perf_counter()-t:.1f}s; saved memory.json.')
