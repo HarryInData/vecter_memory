@@ -26,8 +26,8 @@ class MemoryCacheTests(unittest.TestCase):
                            "embedding_model": memory_agent.EMBED_MODEL}):
                 with self.subTest(saved=saved):
                     cache.write_text(json.dumps(saved), encoding="utf-8")
-                    with patch.object(memory_agent, "KB_PATH", kb), \\
-                            patch.object(memory_agent, "MEMORY_PATH", cache), \\
+                    with patch.object(memory_agent, "KB_PATH", kb), \
+                            patch.object(memory_agent, "MEMORY_PATH", cache), \
                             patch.object(memory_agent, "embed_texts", return_value=[[1.0, 0.0]]):
                         result = memory_agent.load_or_build_memory(None)
                     self.assertEqual(result[0]["text"], "Shipping is free.")
@@ -43,8 +43,8 @@ class MemoryCacheTests(unittest.TestCase):
             cache.write_text(json.dumps({"kb_sha256": memory_agent.sha256(kb),
                                          "embedding_model": memory_agent.EMBED_MODEL,
                                          "memory": chunks}), encoding="utf-8")
-            with patch.object(memory_agent, "KB_PATH", kb), \\
-                    patch.object(memory_agent, "MEMORY_PATH", cache), \\
+            with patch.object(memory_agent, "KB_PATH", kb), \
+                    patch.object(memory_agent, "MEMORY_PATH", cache), \
                     patch.object(memory_agent, "embed_texts", side_effect=AssertionError("unexpected API call")):
                 self.assertEqual(memory_agent.load_or_build_memory(None), chunks)
 
@@ -61,8 +61,8 @@ class MemoryCacheTests(unittest.TestCase):
                              "memory": [{"id": "chunk-001", "text": "Shipping is free.",
                                          "source": "kb.txt", "embedding": vector}]}
                     cache.write_text(json.dumps(saved), encoding="utf-8")
-                    with patch.object(memory_agent, "KB_PATH", kb), \\
-                            patch.object(memory_agent, "MEMORY_PATH", cache), \\
+                    with patch.object(memory_agent, "KB_PATH", kb), \
+                            patch.object(memory_agent, "MEMORY_PATH", cache), \
                             patch.object(memory_agent, "embed_texts", return_value=[[1.0, 0.0]]):
                         result = memory_agent.load_or_build_memory(None)
                     self.assertEqual(result[0]["embedding"], [1.0, 0.0])
