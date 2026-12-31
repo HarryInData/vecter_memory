@@ -63,7 +63,11 @@ def chunk_text(text,size=CHUNK_SIZE,overlap=CHUNK_OVERLAP):
 def embed_texts(client,texts):
     if not texts:return []
     result=client.embeddings.create(model=EMBED_MODEL,input=texts)
-    return [row.embedding for row in sorted(result.data,key=lambda x:x.index)]
+    rows=list(result.data)
+    indices=[row.index for row in rows]
+    if len(rows)!=len(texts) or set(indices)!=set(range(len(texts))):
+        raise RuntimeError('Embedding response did not contain exactly one result per input text.')
+    return [row.embedding for row in sorted(rows,key=lambda x:x.index)]
 
 def sha256(path):return hashlib.sha256(path.read_bytes()).hexdigest()
 
