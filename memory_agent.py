@@ -67,6 +67,12 @@ def embed_texts(client,texts):
 
 def sha256(path):return hashlib.sha256(path.read_bytes()).hexdigest()
 
+def _is_valid_embedding(vector):
+    """Return whether a cached embedding is a non-empty finite numeric vector."""
+    return (isinstance(vector, list) and bool(vector)
+            and all(isinstance(value, (int, float)) and not isinstance(value, bool)
+                    and math.isfinite(value) for value in vector))
+
 def load_or_build_memory(client,force=False):
     """Memory is intentionally a plain Python list, persisted as JSON (no vector DB)."""
     if not KB_PATH.exists():raise FileNotFoundError(f'Missing {KB_PATH}; put kb.txt beside this script.')
@@ -79,8 +85,7 @@ def load_or_build_memory(client,force=False):
                 and isinstance(saved.get('memory'),list) and saved['memory']
                 and all(isinstance(item,dict)
                         and all(isinstance(item.get(key),str) for key in ('id','text','source'))
-                        and isinstance(item.get('embedding'),list) and item['embedding']
-                        and all(isinstance(value,(int,float)) for value in item['embedding'])
+                        and _is_valid_embedding(item.get('embedding'))
                         for item in saved['memory'])):
                 print(f"Loaded {len(saved['memory'])} chunks from memory.json (index current).")
                 return saved['memory']

@@ -33,6 +33,27 @@ class MemoryCacheTests(unittest.TestCase):
                     self.assertEqual(result[0]["text"], "Shipping is free.")
                     self.assertIsInstance(json.loads(cache.read_text(encoding="utf-8"))["memory"], list)
 
+    def test_non_finite_and_non_numeric_vectors_are_rebuilt(self):
+        with tempfile.TemporaryDirectory() as directory:
+            kb = Path(directory) / "kb.txt"
+            cache = Path(directory) / "memory.json"
+            kb.write_text("Shipping is free.", encoding="utf-8")
+            invalid_vectors = ([float("nan")], [float("inf")], [float("-inf")],
+                               [True], [])
+            for vector in invalid_vectors:
+                with self.subTest(vector=vector):
+                    saved = {"kb_sha256": memory_agent.sha256(kb),
+                             "embedding_model": memory_agent.EMBED_MODEL,
+                             "memory": [{"id": "chunk-001", "text": "stale",
+                                         "source": "kb.txt", "embedding": vector}]}
+                    cache.write_text(json.dumps(saved), encoding="utf-8")
+                    with patch.object(memory_agent, "KB_PATH", kb), \\
+                            patch.object(memory_agent, "MEMORY_PATH", cache), \\
+                            patch.object(memory_agent, "embed_texts", return_value=[[1.0, 0.0]]):
+                        result = memory_agent.load_or_build_memory(None)
+                    self.assertEqual(result[0]["text"], "Shipping is free.")
+                    self.assertEqual(result[0]["embedding"], [1.0, 0.0])
+
     def test_current_cache_is_reused(self):
         with tempfile.TemporaryDirectory() as directory:
             kb = Path(directory) / "kb.txt"
