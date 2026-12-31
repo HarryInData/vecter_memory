@@ -49,5 +49,36 @@ class MemoryCacheTests(unittest.TestCase):
                 self.assertEqual(memory_agent.load_or_build_memory(None), chunks)
 
 
+    def test_embedding_response_is_sorted_by_input_index(self):
+        rows = [
+            SimpleNamespace(index=1, embedding=[0.0, 1.0]),
+            SimpleNamespace(index=0, embedding=[1.0, 0.0]),
+        ]
+        client = SimpleNamespace(embeddings=SimpleNamespace(
+            create=lambda **kwargs: SimpleNamespace(data=rows)
+        ))
+        self.assertEqual(memory_agent.embed_texts(client, ["first", "second"]),
+                         [[1.0, 0.0], [0.0, 1.0]])
+
+    def test_incomplete_embedding_response_is_rejected(self):
+        rows = [SimpleNamespace(index=0, embedding=[1.0, 0.0])]
+        client = SimpleNamespace(embeddings=SimpleNamespace(
+            create=lambda **kwargs: SimpleNamespace(data=rows)
+        ))
+        with self.assertRaisesRegex(RuntimeError, "exactly one result per input text"):
+            memory_agent.embed_texts(client, ["first", "second"])
+
+    def test_duplicate_embedding_indices_are_rejected(self):
+        rows = [
+            SimpleNamespace(index=0, embedding=[1.0, 0.0]),
+            SimpleNamespace(index=0, embedding=[0.0, 1.0]),
+        ]
+        client = SimpleNamespace(embeddings=SimpleNamespace(
+            create=lambda **kwargs: SimpleNamespace(data=rows)
+        ))
+        with self.assertRaisesRegex(RuntimeError, "exactly one result per input text"):
+            memory_agent.embed_texts(client, ["first", "second"])
+
+
 if __name__ == "__main__":
     unittest.main()
