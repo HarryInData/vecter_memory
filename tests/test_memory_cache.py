@@ -49,5 +49,12 @@ class MemoryCacheTests(unittest.TestCase):
                 self.assertEqual(memory_agent.load_or_build_memory(None), chunks)
 
 
+    def test_retrieve_rejects_invalid_top_k_before_embedding(self):
+        for invalid_k in (0, -1, True, 1.5):
+            with self.subTest(k=invalid_k):
+                with self.assertRaisesRegex(ValueError, "k must be a positive integer"):
+                    memory_agent.retrieve(None, [], "shipping policy", invalid_k)
+
+
 if __name__ == "__main__":
     unittest.main()
