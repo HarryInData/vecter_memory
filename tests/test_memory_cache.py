@@ -15,6 +15,19 @@ with patch.dict(sys.modules, {"openai": SimpleNamespace(OpenAI=object)}):
 
 
 class MemoryCacheTests(unittest.TestCase):
+    def test_vector_validation_rejects_non_finite_and_mixed_dimensions(self):
+        valid = [{"id": "chunk-001", "text": "one", "source": "kb.txt", "embedding": [1.0, 0.0]},
+                 {"id": "chunk-002", "text": "two", "source": "kb.txt", "embedding": [0.0, 1.0]}]
+        self.assertTrue(memory_agent._valid_memory_items(valid))
+        for vector in ([float("nan")], [float("inf")], [float("-inf")]):
+            with self.subTest(vector=vector):
+                self.assertFalse(memory_agent._valid_memory_items([
+                    {"id": "chunk-001", "text": "bad", "source": "kb.txt", "embedding": vector}
+                ]))
+        self.assertFalse(memory_agent._valid_memory_items([
+            valid[0], {"id": "chunk-002", "text": "two", "source": "kb.txt", "embedding": [1.0]}
+        ]))
+
     def test_invalid_cache_shape_is_rebuilt(self):
         with tempfile.TemporaryDirectory() as directory:
             kb = Path(directory) / "kb.txt"
@@ -23,7 +36,18 @@ class MemoryCacheTests(unittest.TestCase):
             for saved in ([], {"memory": "bad", "kb_sha256": memory_agent.sha256(kb),
                                "embedding_model": memory_agent.EMBED_MODEL},
                           {"memory": [{"text": "incomplete"}], "kb_sha256": memory_agent.sha256(kb),
-                           "embedding_model": memory_agent.EMBED_MODEL}):
+                           "embedding_model": memory_agent.EMBED_MODEL},
+                          {"memory": [{"id": "chunk-001", "text": "bad", "source": "kb.txt",
+                                       "embedding": [float("nan")]}],
+                           "kb_sha256": memory_agent.sha256(kb), "embedding_model": memory_agent.EMBED_MODEL},
+                          {"memory": [{"id": "chunk-001", "text": "bad", "source": "kb.txt",
+                                       "embedding": [float("inf")]}],
+                           "kb_sha256": memory_agent.sha256(kb), "embedding_model": memory_agent.EMBED_MODEL},
+                          {"memory": [{"id": "chunk-001", "text": "one", "source": "kb.txt",
+                                       "embedding": [1.0, 0.0]},
+                                      {"id": "chunk-002", "text": "two", "source": "kb.txt",
+                                       "embedding": [1.0]}],
+                           "kb_sha256": memory_agent.sha256(kb), "embedding_model": memory_agent.EMBED_MODEL}):
                 with self.subTest(saved=saved):
                     cache.write_text(json.dumps(saved), encoding="utf-8")
                     with patch.object(memory_agent, "KB_PATH", kb), \

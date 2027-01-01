@@ -67,6 +67,26 @@ def embed_texts(client,texts):
 
 def sha256(path):return hashlib.sha256(path.read_bytes()).hexdigest()
 
+def _valid_memory_items(memory):
+    """Reject malformed vectors before they reach cosine scoring."""
+    if not isinstance(memory, list) or not memory:
+        return False
+    dimension = None
+    for item in memory:
+        if not isinstance(item, dict) or not all(isinstance(item.get(key), str) for key in ('id', 'text', 'source')):
+            return False
+        vector = item.get('embedding')
+        if not isinstance(vector, list) or not vector:
+            return False
+        if any(not isinstance(value, (int, float)) or not math.isfinite(value) for value in vector):
+            return False
+        if dimension is None:
+            dimension = len(vector)
+        elif len(vector) != dimension:
+            return False
+    return True
+
+
 def load_or_build_memory(client,force=False):
     """Memory is intentionally a plain Python list, persisted as JSON (no vector DB)."""
     if not KB_PATH.exists():raise FileNotFoundError(f'Missing {KB_PATH}; put kb.txt beside this script.')
@@ -76,12 +96,7 @@ def load_or_build_memory(client,force=False):
             saved=json.loads(MEMORY_PATH.read_text(encoding='utf-8'))
             if (isinstance(saved,dict) and saved.get('kb_sha256')==digest
                 and saved.get('embedding_model')==EMBED_MODEL
-                and isinstance(saved.get('memory'),list) and saved['memory']
-                and all(isinstance(item,dict)
-                        and all(isinstance(item.get(key),str) for key in ('id','text','source'))
-                        and isinstance(item.get('embedding'),list) and item['embedding']
-                        and all(isinstance(value,(int,float)) for value in item['embedding'])
-                        for item in saved['memory'])):
+                and _valid_memory_items(saved.get('memory'))):
                 print(f"Loaded {len(saved['memory'])} chunks from memory.json (index current).")
                 return saved['memory']
         except (OSError,json.JSONDecodeError):print('Could not read cached index; rebuilding.')
