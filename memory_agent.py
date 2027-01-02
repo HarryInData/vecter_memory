@@ -95,7 +95,12 @@ def load_or_build_memory(client,force=False):
     return memory
 
 def cosine_similarity(a,b):
+    """Return cosine similarity for two finite, numeric embedding vectors."""
     if len(a)!=len(b):raise ValueError('Embedding dimensions do not match.')
+    for vector in (a,b):
+        if any(isinstance(value,bool) or not isinstance(value,(int,float)) or not math.isfinite(value)
+               for value in vector):
+            raise ValueError('Embeddings must contain only finite numeric values.')
     dot=sum(x*y for x,y in zip(a,b)); na=math.sqrt(sum(x*x for x in a)); nb=math.sqrt(sum(y*y for y in b))
     return dot/(na*nb) if na and nb else 0.0
 
