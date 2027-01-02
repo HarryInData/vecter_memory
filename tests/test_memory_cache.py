@@ -49,5 +49,21 @@ class MemoryCacheTests(unittest.TestCase):
                 self.assertEqual(memory_agent.load_or_build_memory(None), chunks)
 
 
+    def test_cosine_similarity_rejects_non_finite_values(self):
+        for invalid in (float("nan"), float("inf"), float("-inf")):
+            with self.subTest(invalid=invalid):
+                with self.assertRaisesRegex(ValueError, "finite numeric values"):
+                    memory_agent.cosine_similarity([1.0, invalid], [1.0, 0.0])
+
+    def test_cosine_similarity_rejects_non_numeric_values(self):
+        with self.assertRaisesRegex(ValueError, "finite numeric values"):
+            memory_agent.cosine_similarity([1.0, "bad"], [1.0, 0.0])
+
+    def test_cosine_similarity_keeps_valid_vectors(self):
+        self.assertAlmostEqual(
+            memory_agent.cosine_similarity([1.0, 0.0], [1.0, 0.0]), 1.0
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
